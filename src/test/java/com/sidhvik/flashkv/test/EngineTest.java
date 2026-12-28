@@ -43,6 +43,8 @@ public final class EngineTest {
         failedCloseReleasesLockAndRecoversData();
         openRejectsInvalidConfigBeforeCreatingDirectory();
         openAcceptsMinimumConfig();
+        changingConfigAfterOpenDoesNotAffectStore();
+        configCopyCopiesAllFields();
         getRejectsNullKey();
         deleteRejectsNullKey();
         scanRejectsNullBounds();
@@ -907,6 +909,52 @@ public final class EngineTest {
             assertArrayEquals(value(1), engine.get("a"), "first value survives eviction and compaction");
         } finally {
             deleteRecursively(dir);
+        }
+    }
+
+    private static void changingConfigAfterOpenDoesNotAffectStore() throws IOException {
+        LSMEngine.Config config = new LSMEngine.Config();
+        config.memtableFlushBytes = 10_000;
+        config.walFlushBytes = 40_000;
+        config.compactionThreshold = 4;
+
+        Path dir = tempDir();
+        try (LSMEngine engine = LSMEngine.open(dir, config)) {
+            config.memtableFlushBytes = 1;
+            config.walFlushBytes = 1;
+            config.compactionThreshold = 1;
+
+            engine.put("a", value(10));
+            engine.flush();
+            engine.put("b", value(10));
+            engine.flush();
+            assertEquals(2L, tableCount(dir), "post-open config changes must not trigger compaction");
+        } finally {
+            deleteRecursively(dir);
+        }
+    }
+
+    private static void configCopyCopiesAllFields() {
+        LSMEngine.Config config = new LSMEngine.Config();
+        try {
+            for (var field : LSMEngine.Config.class.getFields()) {
+                Class<?> type = field.getType();
+                if (type == long.class) {
+                    field.setLong(config, field.getLong(config) + 7L);
+                } else if (type == int.class) {
+                    field.setInt(config, field.getInt(config) + 3);
+                } else if (type == boolean.class) {
+                    field.setBoolean(config, !field.getBoolean(config));
+                } else {
+                    throw new AssertionError("Unsupported Config field type: " + type.getName());
+                }
+            }
+            LSMEngine.Config copy = config.copy();
+            for (var field : LSMEngine.Config.class.getFields()) {
+                assertEquals(field.get(config), field.get(copy), "copied field " + field.getName());
+            }
+        } catch (IllegalAccessException e) {
+            throw new AssertionError(e);
         }
     }
 

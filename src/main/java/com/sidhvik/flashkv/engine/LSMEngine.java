@@ -42,8 +42,20 @@ import java.util.List;
  */
 public final class LSMEngine implements KVStore {
 
-    /** Engine settings for {@link LSMEngine#open(Path, Config)}. */
-    public static final class Config {
+    /**
+     * Engine settings for {@link LSMEngine#open(Path, Config)}.
+     * Later changes to a {@code Config} have no effect on an already open store.
+     */
+    public static final class Config implements Cloneable {
+        /** Returns a shallow copy of these settings. */
+        public Config copy() {
+            try {
+                return (Config) super.clone();
+            } catch (CloneNotSupportedException e) {
+                throw new AssertionError(e);
+            }
+        }
+
         /** Memtable size in bytes that triggers a flush (minimum 1). */
         public long memtableFlushBytes = 1L << 20; // 1 MiB
 
@@ -98,16 +110,17 @@ public final class LSMEngine implements KVStore {
         if (config == null) {
             throw new IllegalArgumentException("config is null");
         }
-        requirePositive("memtableFlushBytes", config.memtableFlushBytes);
-        requirePositive("compactionThreshold", config.compactionThreshold);
-        requirePositive("cacheCapacity", config.cacheCapacity);
+        Config copy = config.copy();
+        requirePositive("memtableFlushBytes", copy.memtableFlushBytes);
+        requirePositive("compactionThreshold", copy.compactionThreshold);
+        requirePositive("cacheCapacity", copy.cacheCapacity);
 
-        if (config.walFlushBytes < 0) {
-            throw new IllegalArgumentException("walFlushBytes must be at least 0: " + config.walFlushBytes);
+        if (copy.walFlushBytes < 0) {
+            throw new IllegalArgumentException("walFlushBytes must be at least 0: " + copy.walFlushBytes);
         }
 
         Files.createDirectories(dir);
-        LSMEngine engine = new LSMEngine(dir, config);
+        LSMEngine engine = new LSMEngine(dir, copy);
         engine.acquireDirectoryLock();
         try {
             engine.loadSSTables();
