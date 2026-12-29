@@ -110,17 +110,17 @@ public final class LSMEngine implements KVStore {
         if (config == null) {
             throw new IllegalArgumentException("config is null");
         }
-        Config copy = config.copy();
-        requirePositive("memtableFlushBytes", copy.memtableFlushBytes);
-        requirePositive("compactionThreshold", copy.compactionThreshold);
-        requirePositive("cacheCapacity", copy.cacheCapacity);
+        config = config.copy();
+        requirePositive("memtableFlushBytes", config.memtableFlushBytes);
+        requirePositive("compactionThreshold", config.compactionThreshold);
+        requirePositive("cacheCapacity", config.cacheCapacity);
 
-        if (copy.walFlushBytes < 0) {
-            throw new IllegalArgumentException("walFlushBytes must be at least 0: " + copy.walFlushBytes);
+        if (config.walFlushBytes < 0) {
+            throw new IllegalArgumentException("walFlushBytes must be at least 0: " + config.walFlushBytes);
         }
 
         Files.createDirectories(dir);
-        LSMEngine engine = new LSMEngine(dir, copy);
+        LSMEngine engine = new LSMEngine(dir, config);
         engine.acquireDirectoryLock();
         try {
             engine.loadSSTables();
